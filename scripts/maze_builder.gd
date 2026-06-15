@@ -109,6 +109,7 @@ func _add_ceiling_light(root: Node3D, width: int, height: int, cell_size: float,
 func _make_exit_marker(exit_world: Vector3, cell_size: float, wall_height: float) -> Area3D:
 	var area := Area3D.new()
 	area.name = "Exit"
+	area.collision_mask = 2  # detect the player (collision layer 2)
 	area.position = Vector3(exit_world.x, wall_height * 0.5, exit_world.z)
 
 	var mat := StandardMaterial3D.new()

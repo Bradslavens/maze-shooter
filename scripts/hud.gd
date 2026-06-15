@@ -5,10 +5,14 @@ extends CanvasLayer
 
 @onready var _health: Label = $Health
 @onready var _ammo: Label = $Ammo
+@onready var _enemies: Label = $Enemies
 @onready var _message: Label = $Message
 
 func set_health(current: float, _max_health: float) -> void:
 	_health.text = "HP %d" % int(round(current))
+
+func set_enemies(count: int) -> void:
+	_enemies.text = "ENEMIES %d" % count
 
 func set_ammo(current: int, max_ammo: int) -> void:
 	_ammo.text = "AMMO %d / %d" % [current, max_ammo]
