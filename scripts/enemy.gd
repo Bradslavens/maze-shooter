@@ -4,10 +4,12 @@ extends CharacterBody3D
 ## uses BFS paths over the maze grid (MazePathfinder, unit-tested). It wanders
 ## the halls, chases the player on sight, and damages them in melee range.
 
-@export var move_speed := 2.6
+@export var move_speed := 3.0
 @export var damage_per_hit := 12.0
 @export var attack_interval := 1.0
 @export var max_health := 60.0
+@export var sight_range := 16.0
+@export var attack_range := 1.8
 
 var target: Node3D = null
 var maze_cells: Array = []
@@ -74,7 +76,7 @@ func _physics_process(delta: float) -> void:
 	var to_player := target.global_position - global_position
 	var dist := to_player.length()
 	var has_los := _has_line_of_sight()
-	_state = EnemyAI.next_state(dist, has_los)
+	_state = EnemyAI.next_state(dist, has_los, sight_range, attack_range)
 	_attack_timer = maxf(0.0, _attack_timer - delta)
 
 	match _state:

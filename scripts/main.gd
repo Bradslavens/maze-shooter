@@ -4,12 +4,12 @@ extends Node3D
 ## the start cell and roaming enemies through the halls, and runs the win/lose
 ## round loop. Re-runs produce a different maze (random seed).
 
-@export var maze_cols := 8
-@export var maze_rows := 8
+@export var maze_cols := 6
+@export var maze_rows := 6
 @export var cell_size := 3.0
 @export var wall_height := 3.0
 @export var enemy_count := 6
-@export var min_enemy_distance_cells := 4
+@export var min_enemy_distance_cells := 2
 
 const PlayerScene := preload("res://scenes/player.tscn")
 const EnemyScene := preload("res://scenes/enemy.tscn")
