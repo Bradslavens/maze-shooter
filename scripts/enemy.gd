@@ -21,13 +21,21 @@ var _repath_timer := 0.0
 var _attack_timer := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
+const HIT_SFX := preload("res://audio/enemy_hit.wav")
+const DIE_SFX := preload("res://audio/enemy_die.wav")
+
 @onready var _mesh: MeshInstance3D = $Mesh
+
+var _sfx_hit: AudioStreamPlayer3D
 
 signal died
 
 func _ready() -> void:
 	_health = Health.new(max_health)
 	_health.died.connect(_on_died)
+	_sfx_hit = AudioStreamPlayer3D.new()
+	_sfx_hit.stream = HIT_SFX
+	add_child(_sfx_hit)
 
 ## Called by the spawner with the player target, maze grid and cell size.
 func setup(player: Node3D, cells: Array, cs: float) -> void:
@@ -39,11 +47,22 @@ func take_damage(amount: float) -> void:
 	if _health.is_dead():
 		return
 	_health.take_damage(amount)
+	_sfx_hit.play()
 	_flash()
 
 func _on_died() -> void:
 	died.emit()
+	# Play the death sound from a detached node so it outlives this enemy.
+	_play_detached(DIE_SFX, global_position)
 	queue_free()
+
+func _play_detached(stream: AudioStream, pos: Vector3) -> void:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream
+	p.position = pos
+	p.autoplay = true
+	p.finished.connect(p.queue_free)
+	get_parent().add_child(p)
 
 func _physics_process(delta: float) -> void:
 	if target == null:

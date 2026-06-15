@@ -14,15 +14,22 @@ extends Node3D
 const PlayerScene := preload("res://scenes/player.tscn")
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const HudScene := preload("res://scenes/hud.tscn")
+const WIN_SFX := preload("res://audio/win.wav")
+const LOSE_SFX := preload("res://audio/lose.wav")
 
 var _maze: Dictionary
 var _player: CharacterBody3D
 var _hud: CanvasLayer
 var _game: GameState
+var _paused_by_menu := false
+var _sfx: AudioStreamPlayer
 
 func _ready() -> void:
-	# Keep processing input while the tree is paused so we can restart.
+	# Keep processing input while the tree is paused so we can restart / resume.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_sfx = AudioStreamPlayer.new()
+	_sfx.process_mode = Node.PROCESS_MODE_ALWAYS  # play even while paused
+	add_child(_sfx)
 	_setup_environment()
 
 	_maze = MazeGenerator.new().generate(maze_cols, maze_rows, randi())
@@ -51,9 +58,25 @@ func _ready() -> void:
 	exit_area.body_entered.connect(_on_exit_entered)
 
 func _process(_delta: float) -> void:
-	if _game != null and _game.is_over() and Input.is_action_just_pressed("jump"):
-		get_tree().paused = false
-		get_tree().reload_current_scene()
+	if _game == null:
+		return
+	if _game.is_over():
+		if Input.is_action_just_pressed("jump"):
+			get_tree().paused = false
+			get_tree().reload_current_scene()
+		return
+	if Input.is_action_just_pressed("pause"):
+		_toggle_pause()
+
+func _toggle_pause() -> void:
+	_paused_by_menu = not _paused_by_menu
+	get_tree().paused = _paused_by_menu
+	if _paused_by_menu:
+		_hud.show_message("PAUSED\n\nPress Start / Esc to resume")
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		_hud.hide_message()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _spawn_enemies() -> int:
 	var spawn_cells := _candidate_spawn_cells()
@@ -94,9 +117,13 @@ func _on_player_died() -> void:
 	_game.player_died()
 
 func _on_won() -> void:
+	_sfx.stream = WIN_SFX
+	_sfx.play()
 	_end_round("YOU REACHED THE EXIT!\n\nPress Jump / A to play again")
 
 func _on_lost() -> void:
+	_sfx.stream = LOSE_SFX
+	_sfx.play()
 	_end_round("YOU DIED\n\nPress Jump / A to play again")
 
 func _end_round(message: String) -> void:

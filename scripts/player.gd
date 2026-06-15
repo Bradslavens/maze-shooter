@@ -17,13 +17,22 @@ extends CharacterBody3D
 @onready var ray: RayCast3D = $Head/Camera3D/ShootRay
 @onready var muzzle: OmniLight3D = $Head/Camera3D/Muzzle
 
+const SHOOT_SFX := preload("res://audio/shoot.wav")
+const HURT_SFX := preload("res://audio/player_hurt.wav")
+const STEP_SFX := preload("res://audio/footstep.wav")
+const STEP_INTERVAL := 0.45
+
 var weapon := WeaponState.new(12, 0.16, 34.0)
 var health: Health
 var hud: CanvasLayer = null
 
 var _pitch := 0.0
 var _reloading := false
+var _step_time := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+var _sfx_shoot: AudioStreamPlayer
+var _sfx_hurt: AudioStreamPlayer
+var _sfx_step: AudioStreamPlayer
 
 signal died
 
@@ -32,6 +41,16 @@ func _ready() -> void:
 	health = Health.new(max_health)
 	health.died.connect(func(): died.emit())
 	muzzle.visible = false
+	_sfx_shoot = _make_sfx(SHOOT_SFX, -4.0)
+	_sfx_hurt = _make_sfx(HURT_SFX, -2.0)
+	_sfx_step = _make_sfx(STEP_SFX, -10.0)
+
+func _make_sfx(stream: AudioStream, volume_db := 0.0) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.volume_db = volume_db
+	add_child(p)
+	return p
 
 func set_hud(h: CanvasLayer) -> void:
 	hud = h
@@ -39,6 +58,7 @@ func set_hud(h: CanvasLayer) -> void:
 
 func take_damage(amount: float) -> void:
 	health.take_damage(amount)
+	_sfx_hurt.play()
 	_refresh_hud()
 
 func _refresh_hud() -> void:
@@ -51,12 +71,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * mouse_sensitivity)
 		_apply_pitch(-event.relative.y * mouse_sensitivity)
-	if event.is_action_pressed("pause"):
-		Input.mouse_mode = (
-			Input.MOUSE_MODE_VISIBLE
-			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-			else Input.MOUSE_MODE_CAPTURED
-		)
 
 func _physics_process(delta: float) -> void:
 	_handle_gamepad_look(delta)
@@ -81,10 +95,22 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, move_speed)
 
 	move_and_slide()
+	_handle_footsteps(delta)
+
+func _handle_footsteps(delta: float) -> void:
+	var moving := is_on_floor() and Vector2(velocity.x, velocity.z).length() > 0.6
+	if not moving:
+		_step_time = 0.0
+		return
+	_step_time -= delta
+	if _step_time <= 0.0:
+		_sfx_step.play()
+		_step_time = STEP_INTERVAL
 
 func _try_shoot() -> void:
 	if not weapon.fire():
 		return
+	_sfx_shoot.play()
 	_muzzle_flash()
 	if ray.is_colliding():
 		var c := ray.get_collider()

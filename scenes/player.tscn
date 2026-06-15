@@ -30,3 +30,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, -0.5)
 light_color = Color(1, 0.85, 0.5, 1)
 light_energy = 4.0
 omni_range = 6.0
+
+[node name="Flashlight" type="SpotLight3D" parent="Head/Camera3D"]
+light_color = Color(1, 0.96, 0.85, 1)
+light_energy = 3.0
+spot_range = 22.0
+spot_angle = 42.0
+spot_angle_attenuation = 1.2
