@@ -1,23 +1,51 @@
 extends CharacterBody3D
 
-## First-person controller. Movement and look work with either a gamepad
-## (left stick move, right stick look) or keyboard + mouse. Movement/look math
-## lives in InputMath (unit-tested); this node handles physics and input wiring.
+## First-person controller + hitscan weapon. Movement/look math lives in
+## InputMath, weapon state in WeaponState, health in Health (all unit-tested);
+## this node wires them to physics, input, the ray, and the HUD.
 
 @export var move_speed := 5.0
 @export var jump_velocity := 4.5
 @export var mouse_sensitivity := 0.0025
 @export var stick_look_speed := 3.0
 @export var look_deadzone := 0.15
+@export var max_health := 100.0
+@export var reload_seconds := 1.0
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
+@onready var ray: RayCast3D = $Head/Camera3D/ShootRay
+@onready var muzzle: OmniLight3D = $Head/Camera3D/Muzzle
+
+var weapon := WeaponState.new(12, 0.16, 34.0)
+var health: Health
+var hud: CanvasLayer = null
 
 var _pitch := 0.0
+var _reloading := false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+
+signal died
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	health = Health.new(max_health)
+	health.died.connect(func(): died.emit())
+	muzzle.visible = false
+
+func set_hud(h: CanvasLayer) -> void:
+	hud = h
+	_refresh_hud()
+
+func take_damage(amount: float) -> void:
+	health.take_damage(amount)
+	_refresh_hud()
+
+func _refresh_hud() -> void:
+	if hud == null:
+		return
+	hud.set_health(health.current, health.max_health)
+	hud.set_ammo(weapon.ammo, weapon.max_ammo)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -32,6 +60,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_handle_gamepad_look(delta)
+
+	weapon.tick(delta)
+	if Input.is_action_pressed("shoot"):
+		_try_shoot()
+	_maybe_reload()
 
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
@@ -48,6 +81,37 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, move_speed)
 
 	move_and_slide()
+
+func _try_shoot() -> void:
+	if not weapon.fire():
+		return
+	_muzzle_flash()
+	if ray.is_colliding():
+		var c := ray.get_collider()
+		if c and c.has_method("take_damage"):
+			c.take_damage(weapon.damage)
+	if hud:
+		hud.set_ammo(weapon.ammo, weapon.max_ammo)
+
+func _maybe_reload() -> void:
+	if weapon.ammo == 0 and not _reloading:
+		_reload()
+
+func _reload() -> void:
+	_reloading = true
+	if hud:
+		hud.show_reloading()
+	await get_tree().create_timer(reload_seconds).timeout
+	weapon.reload()
+	_reloading = false
+	if hud:
+		hud.set_ammo(weapon.ammo, weapon.max_ammo)
+
+func _muzzle_flash() -> void:
+	muzzle.visible = true
+	await get_tree().create_timer(0.04).timeout
+	if is_instance_valid(muzzle):
+		muzzle.visible = false
 
 func _handle_gamepad_look(delta: float) -> void:
 	var look := Vector2(

@@ -12,6 +12,10 @@ const WALL := 1
 static func grid_to_world(cell: Vector2i, cell_size: float) -> Vector3:
 	return Vector3(cell.x * cell_size, 0.0, cell.y * cell_size)
 
+## Inverse of grid_to_world: snaps a world position to its nearest grid cell.
+static func world_to_grid(world: Vector3, cell_size: float) -> Vector2i:
+	return Vector2i(roundi(world.x / cell_size), roundi(world.z / cell_size))
+
 ## Builds the maze under a fresh Node3D and returns it. The returned root has
 ## metadata "start_world" and "exit_world" (Vector3) for spawn/goal placement.
 func build(maze: Dictionary, cell_size := 3.0, wall_height := 3.0) -> Node3D:
